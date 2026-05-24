@@ -84,7 +84,7 @@ def handler(job):
         to_face_b64  = inp.get("to_face")
         upload_url   = inp.get("upload_url")
         storage_path = inp.get("storage_path", "face_swap_output.mp4")
-        swapper_model  = inp.get("swapper_model",  "ghost_3_256")
+        swapper_model  = inp.get("swapper_model",  "inswapper_128")
         enhancer_model = inp.get("enhancer_model", None)   # None = skip enhancer (preserves cartoon style)
         execution      = inp.get("execution",      "cpu")
 
