@@ -85,7 +85,7 @@ def handler(job):
         upload_url   = inp.get("upload_url")
         storage_path = inp.get("storage_path", "face_swap_output.mp4")
         swapper_model  = inp.get("swapper_model",  "ghost_3_256")
-        enhancer_model = inp.get("enhancer_model", "gfpgan_1.4")
+        enhancer_model = inp.get("enhancer_model", None)   # None = skip enhancer (preserves cartoon style)
         execution      = inp.get("execution",      "cpu")
 
         if not video_url or not to_face_b64 or not upload_url:
@@ -110,16 +110,18 @@ def handler(job):
         out_mp4 = src_path.replace(".mp4", "_ff_out.mp4")
 
         try:
+            processors = ["face_swapper"]
+            if enhancer_model:
+                processors += ["face_enhancer"]
+
             cmd = [
                 "python", "-u", "/facefusion/facefusion.py", "headless-run",
                 "--source-paths",            face_path,
                 "--target-path",             src_path,
                 "--output-path",             out_mp4,
-                "--processors",              "face_swapper", "face_enhancer",
+                "--processors",              *processors,
                 "--face-swapper-model",      swapper_model,
                 "--face-swapper-pixel-boost","512x512",
-                "--face-enhancer-model",     enhancer_model,
-                "--face-enhancer-blend",     "80",
                 "--execution-providers",     execution,
                 "--face-detector-model",     "retinaface",
                 "--face-selector-mode",      "one",
@@ -130,7 +132,9 @@ def handler(job):
                 "--video-memory-strategy",   "tolerant",
                 "--log-level",               "info",
             ]
-            print(f"[face-swap] {swapper_model} + {enhancer_model} on {execution}")
+            if enhancer_model:
+                cmd += ["--face-enhancer-model", enhancer_model, "--face-enhancer-blend", "80"]
+            print(f"[face-swap] {swapper_model} + enhancer={enhancer_model or 'none'} on {execution}")
             proc = subprocess.run(cmd, capture_output=True, text=True, cwd="/facefusion")
             combined = (proc.stdout + proc.stderr).strip()
             for line in combined.splitlines():
@@ -152,7 +156,7 @@ def handler(job):
             urllib.request.urlopen(ureq, timeout=600)
             print("[face-swap] Upload complete")
             return {"status": "done", "storage_path": storage_path,
-                    "swapper": swapper_model, "enhancer": enhancer_model}
+                    "swapper": swapper_model, "enhancer": enhancer_model or "none"}
         finally:
             gc.collect()
             for p in [face_path, src_path, out_mp4]:
